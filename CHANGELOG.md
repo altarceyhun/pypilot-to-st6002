@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/altarceyhun/pypilot-to-st6002/compare/v0.1.0...v0.2.0) (2026-12-01)
+
+
+### Features
+
+* new logo, p → R ([21b7881](https://github.com/altarceyhun/pypilot-to-st6002/commit/21b7881136be44cfcb27dd2028a0200f95cb4be4))
+
 ## 0.1.0 (2026-12-01)
 
 First release.
