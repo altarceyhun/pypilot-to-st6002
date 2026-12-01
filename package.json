@@ -1,0 +1,53 @@
+{
+  "name": "pypilot-to-st6002",
+  "version": "0.1.0",
+  "description": "Experimental: a Raymarine SeaTalk1 pilot head (ST6002, ST7002, …) behind a SeaTalk-STNG converter controls pypilot directly",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "icon.svg"
+  ],
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "ci": "npm run typecheck && npm test && npm run build",
+    "prepare": "npm run build"
+  },
+  "keywords": [
+    "signalk-node-server-plugin",
+    "signalk-category-nmea-2000",
+    "autopilot",
+    "pypilot",
+    "raymarine",
+    "st6002",
+    "seatalk",
+    "seatalkng",
+    "nmea2000"
+  ],
+  "author": "altarceyhun",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/altarceyhun/pypilot-to-st6002.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "typebox": "^1.4.4"
+  },
+  "devDependencies": {
+    "@canboat/canboatjs": "^3.20.0",
+    "@signalk/server-api": "^2.35.0",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "signalk": {
+    "displayName": "pypilot to ST6002 (experimental)",
+    "appIcon": "./icon.svg"
+  }
+}
