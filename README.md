@@ -110,6 +110,12 @@ Signal K.
 - Turn off signalk-raymarine-pilot-bridge, and any real course computer
   on the SeaTalk1 network.
 
+## Install
+
+In the Signal K Admin UI, open the App Store and look for
+**pypilot to ST6002**. On npm the package is
+[`@altarceyhun/pypilot-to-st6002`](https://www.npmjs.com/package/@altarceyhun/pypilot-to-st6002).
+
 ## Settings
 
 A short best-practice text is shown above the settings in the Admin UI.
