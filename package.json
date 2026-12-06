@@ -51,6 +51,9 @@
   },
   "signalk": {
     "displayName": "pypilot to ST6002 (experimental)",
-    "appIcon": "./icon.svg"
+    "appIcon": "./icon.svg",
+    "recommends": [
+      "pypilot-to-axiom"
+    ]
   }
 }
