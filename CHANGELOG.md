@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/altarceyhun/pypilot-to-st6002/compare/v0.1.0...v0.2.0) (2026-12-06)
+
+
+### Features
+
+* recommend pypilot-to-axiom in the App Store ([7817f94](https://github.com/altarceyhun/pypilot-to-st6002/commit/7817f9407131632207e88905995bd8427c296814))
+
 ## 0.1.0 (2026-12-01)
 
 First release.
