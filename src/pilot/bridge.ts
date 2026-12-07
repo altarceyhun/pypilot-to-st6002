@@ -4,7 +4,7 @@
 // so the whole logic runs in tests against recorded frames.
 
 import type { N2kMessage, OutMessage } from '../n2k/n2k.js'
-import { PGN, decodeKeystroke, deviceIdentificationMessage, sourceQueryReply } from '../n2k/raymarine.js'
+import { PGN, decodeKeystroke, deviceIdentificationMessage, mdsSelectReply, sourceQueryReply } from '../n2k/raymarine.js'
 import {
   St1Mode,
   headingRudderMessage,
@@ -237,6 +237,10 @@ export class Bridge {
       return
     }
     if (msg.pgn !== PGN.seatalk) return
+    if (msg.dst === this.bus.address()) {
+      const reply = mdsSelectReply(msg.data, msg.src)
+      if (reply) return this.send(reply)
+    }
     const key = decodeKeystroke(msg.data)
     if (key === undefined) return
     this.keyCommand(msg.src, key)
