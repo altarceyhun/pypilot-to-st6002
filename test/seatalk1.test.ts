@@ -324,3 +324,37 @@ describe('wind vane page (S3 recording)', () => {
     expect(windVaneDatagram(undefined)).toEqual([0x7f, 0xa1, 0, 0])
   })
 })
+
+describe('data source query', () => {
+  const query = (dst: number): N2kMessage => ({
+    pgn: PGN.groupFunction,
+    src: 0,
+    dst,
+    prio: 3,
+    data: Uint8Array.from([0x00, 0x00, 0xef, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x05, 0x01, 0x3b, 0x07, 0x03, 0x04, 0x04, 0xf0, 0x05, 0x7c, 0x06, 0x00])
+  })
+
+  it('answers the Axiom as the p70 does', () => {
+    const { bridge, sent } = setup(undefined)
+    bridge.handle(query(205))
+    expect(sent).toEqual([{ pgn: PGN.groupFunction, dst: 0, prio: 3, data: [0x02, 0x00, 0xef, 0x01, 0x01, 0x00] }])
+  })
+
+  it('answers the MDS query as the SeaTalk-STNG converter does', () => {
+    const { bridge, sent } = setup(undefined)
+    bridge.handle({
+      pgn: PGN.groupFunction,
+      src: 0,
+      dst: 205,
+      prio: 3,
+      data: Uint8Array.from([0x00, 0x00, 0xef, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x04, 0x01, 0x3b, 0x07, 0x03, 0x04, 0x04, 0xf0, 0x85, 0x05, 0x00])
+    })
+    expect(sent).toEqual([{ pgn: PGN.seatalk, dst: 0, prio: 7, data: [0x3b, 0x9f, 0xf0, 0x85, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01] }])
+  })
+
+  it('leaves a query for another device alone', () => {
+    const { bridge, sent } = setup(undefined)
+    bridge.handle(query(204))
+    expect(sent).toEqual([])
+  })
+})

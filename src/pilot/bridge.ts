@@ -4,7 +4,7 @@
 // so the whole logic runs in tests against recorded frames.
 
 import type { N2kMessage, OutMessage } from '../n2k/n2k.js'
-import { PGN, decodeKeystroke, deviceIdentificationMessage } from '../n2k/raymarine.js'
+import { PGN, decodeKeystroke, deviceIdentificationMessage, sourceQueryReply } from '../n2k/raymarine.js'
 import {
   St1Mode,
   headingRudderMessage,
@@ -231,6 +231,11 @@ export class Bridge {
   // Entry point for every reassembled message from the bus: the head's key
   // presses come through the converter as 126720 f0 81 86.
   handle(msg: N2kMessage): void {
+    if (msg.pgn === PGN.groupFunction) {
+      const reply = msg.dst === this.bus.address() ? sourceQueryReply(msg.data, msg.src) : undefined
+      if (reply) this.send(reply)
+      return
+    }
     if (msg.pgn !== PGN.seatalk) return
     const key = decodeKeystroke(msg.data)
     if (key === undefined) return
