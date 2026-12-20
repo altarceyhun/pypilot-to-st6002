@@ -1,6 +1,6 @@
 {
   "name": "@altarceyhun/pypilot-to-st6002",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Experimental: a Raymarine SeaTalk1 pilot head (ST6002, ST7002, …) behind a SeaTalk-STNG converter controls pypilot directly",
   "type": "module",
   "main": "dist/index.js",
