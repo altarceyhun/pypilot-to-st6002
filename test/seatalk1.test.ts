@@ -78,7 +78,7 @@ describe('ST6002 recording', () => {
       { kind: 'adjust', degrees: 10 },
       undefined,
       { kind: 'standby' },
-      undefined
+      { kind: 'nextWaypoint' }
     ])
   })
 })
@@ -153,6 +153,16 @@ describe('keys from a SeaTalk1 head', () => {
       bridge.handle(key(0x03))
       await flush()
       expect(pilot.calls).toEqual([want])
+    }
+  })
+
+  it('Auto leaves gps mode, and does nothing in compass', async () => {
+    for (const [mode, want] of [['gps', ['state auto']], ['compass', []]] as const) {
+      const { bridge, pilot } = setup({ state: 'auto', engaged: true, target: 140 * DEG, mode })
+      await bridge.poll()
+      bridge.handle(key(0x01))
+      await flush()
+      expect(pilot.calls).toEqual(want)
     }
   })
 

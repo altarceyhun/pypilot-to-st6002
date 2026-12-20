@@ -10,7 +10,6 @@ import { chooseMode, familyOf, isTrueWind } from './modes.js'
 
 const DEG = Math.PI / 180
 
-export type HeadingMode = 'compass' | 'gps' | 'keep'
 export type WindMode = 'apparent' | 'true' | 'keep'
 
 // The values the plugin follows; a number is pypilot's watch period in
@@ -21,6 +20,9 @@ export const WATCH: Record<string, true | number> = {
   'ap.modes': true,
   'ap.heading': 0.5,
   'ap.heading_command': true,
+  // the boat's own data, from pypilot's sensors (boat.ts)
+  'imu.heading_lowpass': 0.1,
+  'rudder.angle': 0.1,
   'ap.tack.state': true,
   'rudder.range': true
 }
@@ -30,6 +32,8 @@ export class PypilotConnection {
   readonly values = new Map<string, unknown>()
   // how many updates of each value came in, to wait for a fresh one
   private readonly counts = new Map<string, number>()
+  // when each value last came in
+  private readonly times = new Map<string, number>()
   private socket: net.Socket | undefined
   private timer: NodeJS.Timeout | undefined
   private buffer = ''
@@ -65,6 +69,13 @@ export class PypilotConnection {
 
   updates(name: string): number {
     return this.counts.get(name) ?? 0
+  }
+
+  // a number that came in at most so many ms ago
+  fresh(name: string, maxAgeMs: number): number | undefined {
+    const v = this.values.get(name)
+    if (typeof v !== 'number' || !Number.isFinite(v)) return undefined
+    return Date.now() - (this.times.get(name) ?? -Infinity) <= maxAgeMs ? v : undefined
   }
 
   set(name: string, value: unknown): void {
@@ -106,6 +117,7 @@ export class PypilotConnection {
       const name = line.slice(0, eq)
       const text = line.slice(eq + 1)
       this.counts.set(name, (this.counts.get(name) ?? 0) + 1)
+      this.times.set(name, Date.now())
       try {
         this.values.set(name, JSON.parse(text))
       } catch {
@@ -118,7 +130,6 @@ export class PypilotConnection {
 export interface PypilotOptions {
   // live data to check the new target against after engaging
   nav?: Navigation
-  headingMode?: HeadingMode
   windMode?: WindMode
   sleep?: (ms: number) => Promise<void>
   log?: (msg: string) => void
@@ -211,7 +222,7 @@ export class PypilotPilot implements Pilot {
     if (state === 'route' && !this.modes.includes('nav')) {
       throw new Error('pypilot has no route to follow (no nav mode): start a Go-To first')
     }
-    const mode = chooseMode({ family: state, headingMode: this.opts.headingMode, windMode: this.opts.windMode }, this.modes, this.mode)
+    const mode = chooseMode({ family: state, windMode: this.opts.windMode }, this.mode)
     return this.engageIn(mode)
   }
 
@@ -297,7 +308,7 @@ export class PypilotPilot implements Pilot {
     if (mode === 'compass') {
       const m = nav.headingMagnetic()
       if (m !== undefined) return m
-      const t = nav.headingTrue()
+      const t = nav.headingTrue?.()
       return t === undefined ? undefined : t - (nav.variation() ?? 0)
     }
     return undefined
@@ -307,13 +318,12 @@ export class PypilotPilot implements Pilot {
     this.conn.set('ap.enabled', false)
   }
 
-  // Hold the current heading in the mode the Auto key takes. pypilot keeps
-  // the heading error when the mode changes, and leaves nav for gps on its
-  // own when the route goes, so keep counts as coming from nav: compass.
+  // Hold the current heading in compass mode. pypilot keeps the heading error
+  // when the mode changes, and leaves nav for gps on its own when the route
+  // goes.
   async routeLost(): Promise<void> {
     if (!this.enabled) return
-    const mode = chooseMode({ family: 'auto', headingMode: this.opts.headingMode }, this.modes, 'nav')
-    await this.engageIn(mode)
+    await this.engageIn('compass')
   }
 
   // The bridge means "+ turns to starboard" and asks for whole degrees as

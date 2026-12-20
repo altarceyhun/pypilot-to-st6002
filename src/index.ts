@@ -37,9 +37,9 @@ export default function plugin(app: any) {
       }
       const log = (m: string) => app.debug(m)
       const error = (m: string) => app.error(m)
-      const nav = navigation(app)
       const p = (conn = new PypilotConnection(c.pypilotHost, c.pypilotPort, log))
-      const pilot = new PypilotPilot(p, { nav, headingMode: c.headingMode, windMode: c.windMode, log })
+      const nav = navigation(app, p)
+      const pilot = new PypilotPilot(p, { nav, windMode: c.windMode, log })
       const b = (bus = new CanBus(
         {
           canInterface: c.canInterface,

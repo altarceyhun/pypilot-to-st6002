@@ -17,7 +17,7 @@ export const BEST_PRACTICE = [
   '1. Both plugins can run at the same time. This one is for the ST6002, pypilot-to-axiom is for the Axiom / p70s.',
   '2. Each plugin needs its own NMEA 2000 address and unique number. Keep the defaults: 205 / 1851205 here, 204 / 1851204 in pypilot-to-axiom. Never give both the same value.',
   '3. Enter the same pypilot address (IP and port) in both plugins.',
-  '4. Choose the same "Auto key" and "Wind key" modes in both plugins, so every head does the same thing.',
+  '4. Choose the same "Wind key" mode in both plugins. Auto on the ST6002 always holds the compass heading, so leave "Auto key" on compass in pypilot-to-axiom.',
   '5. The rudder angle and a lost Go-To are handled by pypilot-to-axiom, not here. Without it, pypilot keeps the last bearing when a Go-To is stopped.',
   '6. Turn off signalk-raymarine-pilot-bridge: it would get in the way.',
   '7. Try every key at anchor first, and keep another way to stop the pilot within reach.'
@@ -35,13 +35,6 @@ const pypilotPort = Type.Number({
   default: 23322,
   minimum: 1,
   maximum: 65535
-})
-
-const headingMode = choice(['compass', 'gps', 'keep'] as const, {
-  title: 'Auto key: pypilot mode',
-  description:
-    'What pypilot holds when you press Auto. compass: the compass heading (the usual choice). gps: the course over ground (does nothing useful at anchor). keep: stay in compass or gps, whichever pypilot is in now. (Track without a Go-To always switches between gps and compass.)',
-  default: 'compass'
 })
 
 const windMode = choice(['apparent', 'true', 'keep'] as const, {
@@ -73,7 +66,6 @@ const uniqueNumber = Type.Number({
 export const FlatSchema = Type.Object({
   pypilotHost,
   pypilotPort,
-  headingMode,
   windMode,
   canInterface,
   preferredAddress,
@@ -83,7 +75,7 @@ export type Config = Static<typeof FlatSchema>
 
 export const GROUPS = {
   pypilot: ['pypilotHost', 'pypilotPort'],
-  keys: ['headingMode', 'windMode'],
+  keys: ['windMode'],
   nmea2000: ['canInterface', 'preferredAddress', 'uniqueNumber']
 } as const
 
@@ -91,7 +83,7 @@ export const GROUPS = {
 export const ConfigSchema = Type.Object(
   {
     pypilot: Type.Object({ pypilotHost, pypilotPort }, { title: 'pypilot' }),
-    keys: Type.Object({ headingMode, windMode }, { title: 'Pilot keys: what pypilot does' }),
+    keys: Type.Object({ windMode }, { title: 'Pilot keys: what pypilot does' }),
     nmea2000: Type.Object({ canInterface, preferredAddress, uniqueNumber }, { title: 'NMEA 2000' })
   },
   { description: BEST_PRACTICE }
@@ -100,7 +92,6 @@ export const ConfigSchema = Type.Object(
 export const defaults: Config = {
   pypilotHost: 'localhost',
   pypilotPort: 23322,
-  headingMode: 'compass',
   windMode: 'apparent',
   canInterface: 'can0',
   preferredAddress: 205,

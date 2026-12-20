@@ -17,6 +17,7 @@ export type KeyAction =
   | { kind: 'track' }
   | { kind: 'adjust'; degrees: number }
   | { kind: 'tack'; direction: 'port' | 'starboard' }
+  | { kind: 'nextWaypoint' }
 
 // Key codes of datagram 0x86. In standby the ST6002 sends 0x80–0x83 for −1,
 // +1, −10, +10 and 0x84 when the key is let go; in Auto it sends the codes
@@ -38,7 +39,11 @@ const KEYS: Record<number, KeyAction> = {
   0x21: { kind: 'tack', direction: 'port' },
   0x22: { kind: 'tack', direction: 'starboard' },
   // Standby and Auto together: wind vane mode
-  0x23: { kind: 'wind' }
+  0x23: { kind: 'wind' },
+  // −1 and +1 together, pressed short or long: the next waypoint, on the
+  // route only. (In Track an ST6002 sends nothing for −10 and +10 together:
+  // tried on 19 Dec 2026.)
+  0x2e: { kind: 'nextWaypoint' }
 }
 
 export function keyAction(key: number): KeyAction | undefined {

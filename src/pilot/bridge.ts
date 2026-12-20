@@ -50,9 +50,10 @@ export interface Pilot {
   setMode?(mode: string): Promise<void>
 }
 
-// Live boat data, read from the Signal K data model.
+// Live boat data: heading and rudder from pypilot, the rest from Signal K.
 export interface Navigation {
-  headingTrue(): number | undefined
+  // for a source without a magnetic heading
+  headingTrue?(): number | undefined
   headingMagnetic(): number | undefined
   variation(): number | undefined
   windAngleApparent(): number | undefined
@@ -60,7 +61,13 @@ export interface Navigation {
   windAngleTrue?(): number | undefined
   // whether the Course API has a destination; undefined when not known
   hasDestination?(): boolean | undefined
-  // steering.rudderAngle, radians, + to starboard
+  // read the destination anew, before each poll
+  refresh?(): Promise<void>
+  // the waypoint steered to, as a string to compare; undefined when none
+  nextPoint?(): string | undefined
+  // on to the route's next waypoint, the leg starting at the boat
+  nextWaypoint?(): Promise<void>
+  // radians, + to starboard
   rudderAngle?(): number | undefined
 }
 
@@ -71,7 +78,11 @@ export interface BridgeOptions {
   error: (msg: string) => void
 }
 
-const HEADING_STATES = new Set(['auto', 'noDrift', 'route'])
+// The waypoint changed this recently (ms): the key does not move it again, so
+// that the key and an arrival at the same moment do not skip one.
+const WAYPOINT_QUIET = 5000
+
+const HEADING_STATES = new Set(['auto', 'route'])
 
 const DEG = Math.PI / 180
 
@@ -111,6 +122,8 @@ export class Bridge {
   private vaneLatch: number | undefined
   // last key taken, to drop the repeats a press comes with
   private lastKey: { src: number; key: number; at: number } | undefined
+  private lastPoint: string | undefined
+  private pointChanged = -Infinity
   private lastAdjust: { degrees: number; family: string | undefined; at: number } | undefined
 
   constructor(
@@ -137,10 +150,11 @@ export class Bridge {
     return this.status
   }
 
-  async poll(): Promise<void> {
+  async poll(now = Date.now()): Promise<void> {
     if (this.polling) return
     this.polling = true
     try {
+      await this.nav.refresh?.()
       this.status = await this.pilot.status()
     } catch (e) {
       this.status = undefined
@@ -148,6 +162,7 @@ export class Bridge {
     } finally {
       this.polling = false
     }
+    this.watchPoint(now)
   }
 
   private send(msg: OutMessage): void {
@@ -210,7 +225,7 @@ export class Bridge {
   headingMagnetic(): number | undefined {
     const m = this.nav.headingMagnetic()
     if (m !== undefined) return m
-    const t = this.nav.headingTrue()
+    const t = this.nav.headingTrue?.()
     return t === undefined ? undefined : t - (this.nav.variation() ?? 0)
   }
 
@@ -260,12 +275,12 @@ export class Bridge {
   // the current heading, Standby lets go, ±1/±10 turn the boat that way in
   // Auto and in wind vane mode, Standby+Auto is wind vane, −1&−10 / +1&+10
   // tack, Track steers to the destination (or toggles GPS mode without
-  // one). Keys are taken only from a pilot that is there.
+  // one), −1&+1 on the route goes on to the next waypoint. Keys are taken only from a pilot that is there.
   keyCommand(src: number, key: number, now = Date.now()): void {
     const k = `0x${key.toString(16)}`
     const action = keyAction(key)
     if (!action) {
-      // 0x84: key let go; 0x2e: −1 and +1 together; long presses
+      // 0x84: key let go; long presses
       if (key !== 0x84) this.opts.log(`keystroke ${k} from ${src}: no action`)
       return
     }
@@ -288,7 +303,8 @@ export class Bridge {
         this.run(`standby ${from}`, () => this.pilot.disengage())
         break
       case 'auto':
-        if (s.engaged && HEADING_STATES.has(s.state ?? '') && s.state !== 'route') return
+        // gps mode is left for compass, as after Track without a Go-To
+        if (s.engaged && HEADING_STATES.has(s.state ?? '') && s.state !== 'route' && s.mode !== 'gps') return
         this.run(`auto ${from}`, () => this.pilot.setState('auto'))
         break
       case 'wind':
@@ -315,11 +331,31 @@ export class Bridge {
         }
         this.run(`tack ${a.direction} ${from}`, () => this.pilot.tack(a.direction))
         break
+      case 'nextWaypoint':
+        this.watchPoint(now)
+        if (!s.engaged || s.state !== 'route' || !this.nav.nextWaypoint) {
+          this.opts.log(`next waypoint ${from} refused: pilot ${s.engaged ? s.state : 'not engaged'}`)
+          return
+        }
+        if (now - this.pointChanged < WAYPOINT_QUIET) {
+          this.opts.log(`next waypoint ${from} refused: the waypoint has just changed`)
+          return
+        }
+        this.pointChanged = now
+        this.run(`next waypoint ${from}`, () => this.nav.nextWaypoint!())
+        break
       case 'adjust':
         this.keyAdjust(from, a.degrees, family, now)
         break
     }
     this.sendStatus(now)
+  }
+
+  // Notes a change of waypoint, also one not from the key (an arrival).
+  private watchPoint(now: number): void {
+    const point = this.nav.nextPoint?.()
+    if (this.lastPoint !== undefined && point !== undefined && point !== this.lastPoint) this.pointChanged = now
+    this.lastPoint = point
   }
 
   // ±1/±10: + turns the boat to starboard, in Auto (the target heading

@@ -128,6 +128,19 @@ describe('pypilot connection', () => {
     expect(logs).toEqual(['pypilot off-line'])
   })
 
+  it('a value is fresh only for a while, and only a number', async () => {
+    const { f, conn } = await setup({ 'rudder.angle': 4, 'imu.heading_lowpass': 70 })
+    await until(() => conn.fresh('rudder.angle', 2000) !== undefined)
+    expect(conn.fresh('rudder.angle', 2000)).toBe(4)
+    await new Promise((res) => setTimeout(res, 30))
+    expect(conn.fresh('rudder.angle', 10)).toBeUndefined()
+    // pypilot without a rudder sensor
+    f.v['rudder.angle'] = false
+    f.send(['rudder.angle'])
+    await until(() => conn.values.get('rudder.angle') === false)
+    expect(conn.fresh('rudder.angle', 2000)).toBeUndefined()
+  })
+
   it('goes off-line when pypilot goes away', async () => {
     const { f, p } = await setup()
     f.close()
@@ -235,10 +248,8 @@ describe('keys', () => {
 describe('mode names', () => {
   it('knows the pypilot modes', () => {
     expect(['compass', 'gps', 'nav', 'wind', 'true wind', 'x'].map(familyOf)).toEqual(['auto', 'auto', 'route', 'wind', 'wind', undefined])
-    const modes = ['compass', 'gps', 'wind', 'true wind']
-    expect(chooseMode({ family: 'auto', headingMode: 'keep' }, modes, 'gps')).toBe('gps')
-    expect(chooseMode({ family: 'auto', headingMode: 'keep' }, modes, 'nav')).toBe('compass')
-    expect(chooseMode({ family: 'wind', windMode: 'keep' }, modes, 'true wind')).toBe('true wind')
-    expect(chooseMode({ family: 'route' }, modes, null)).toBe('nav')
+    for (const m of [null, 'compass', 'gps', 'nav', 'wind']) expect(chooseMode({ family: 'auto' }, m)).toBe('compass')
+    expect(chooseMode({ family: 'wind', windMode: 'keep' }, 'true wind')).toBe('true wind')
+    expect(chooseMode({ family: 'route' }, null)).toBe('nav')
   })
 })

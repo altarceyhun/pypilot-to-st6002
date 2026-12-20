@@ -23,22 +23,15 @@ export const isTrueWind = (mode: string | null): boolean => mode !== null && /tr
 
 export interface Choice {
   family: Family
-  // the setting for that kind of mode
-  headingMode?: 'compass' | 'gps' | 'keep'
+  // the setting for the wind modes
   windMode?: 'apparent' | 'true' | 'keep'
 }
 
-// The pypilot mode to engage for a key: the setting's mode when pypilot
-// offers it (or offers nothing yet); keep stays in the current mode of that
-// kind.
-export function chooseMode(c: Choice, offered: string[], current: string | null): string {
-  const has = (m: string) => offered.length === 0 || offered.includes(m)
-  if (c.family === 'auto') {
-    const want = c.headingMode ?? 'compass'
-    if (want === 'keep' && current !== null && familyOf(current) === 'auto') return current
-    const name = want === 'keep' ? 'compass' : want
-    return has(name) ? name : 'compass'
-  }
+// The pypilot mode to engage for a key. Auto is always compass: gps has the
+// Track key, pressed without a route. For wind the setting decides; keep
+// stays in the wind mode pypilot is in.
+export function chooseMode(c: Choice, current: string | null): string {
+  if (c.family === 'auto') return 'compass'
   if (c.family === 'wind') {
     const want = c.windMode ?? 'apparent'
     if (want === 'keep' && current !== null && familyOf(current) === 'wind') return current

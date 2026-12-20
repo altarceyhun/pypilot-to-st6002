@@ -30,8 +30,9 @@ describe('settings', () => {
     const c = readConfig({ nmea2000: { preferredAddress: 210 }, keys: { windMode: 'true' }, seatalk1Heads: true }) as Record<string, unknown>
     expect(c).toMatchObject({ preferredAddress: 210, windMode: 'true', canInterface: 'can0' })
     expect('seatalk1Heads' in c).toBe(false)
-    const old = { general: { autopilotDevice: '', targetReference: 'true' }, modes: { headingMode: 'gps', modeMap: '' }, nmea2000: { uniqueNumber: 7 } }
-    expect(readConfig(old)).toMatchObject({ headingMode: 'gps', uniqueNumber: 7 })
+    const old = { general: { autopilotDevice: '', targetReference: 'true' }, modes: { headingMode: 'gps', windMode: 'true', modeMap: '' }, nmea2000: { uniqueNumber: 7 } }
+    expect(readConfig(old)).toMatchObject({ windMode: 'true', uniqueNumber: 7 })
+    expect(readConfig(old)).not.toHaveProperty('headingMode')
     expect(needsRegrouping(old)).toBe(true)
     expect(needsRegrouping({ pypilot: {}, keys: {} })).toBe(false)
   })
